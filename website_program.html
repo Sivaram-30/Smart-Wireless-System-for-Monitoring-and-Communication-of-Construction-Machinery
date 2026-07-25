@@ -1,0 +1,996 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Construction Machinery Monitor - Phase 1</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            margin: 0;
+            min-height: 100vh;
+        }
+
+        /* ── Login ── */
+        .login-page { display: flex; align-items: center; justify-content: center; min-height: 100vh; }
+
+        .login-container {
+            background: rgba(255,255,255,0.95); backdrop-filter: blur(15px);
+            border-radius: 20px; padding: 40px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+            border: 1px solid rgba(255,255,255,0.2);
+            max-width: 400px; width: 100%;
+        }
+
+        .login-title   { font-size: 28px; font-weight: 700; color: #333; margin-bottom: 10px; text-align: center; }
+        .login-subtitle { color: #666; font-size: 16px; text-align: center; margin-bottom: 30px; }
+
+        .form-group { margin-bottom: 20px; }
+        .form-label { display: block; font-weight: 600; color: #333; margin-bottom: 8px; }
+
+        .form-select, .form-input {
+            width: 100%; padding: 12px 16px;
+            border: 2px solid #ddd; border-radius: 10px;
+            font-size: 16px; background: white; transition: all 0.3s ease;
+        }
+        .form-select:focus, .form-input:focus {
+            outline: none; border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102,126,234,0.1);
+        }
+
+        .login-btn {
+            width: 100%; padding: 14px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white; border: none; border-radius: 10px;
+            font-size: 18px; font-weight: 600; cursor: pointer;
+            transition: transform 0.2s ease;
+        }
+        .login-btn:hover    { transform: translateY(-2px); }
+        .login-btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+
+        .error-message {
+            color: #dc3545; text-align: center; margin-top: 15px;
+            padding: 10px; background: rgba(220,53,69,0.1);
+            border-radius: 8px; display: none;
+        }
+
+        .machine-info {
+            background: rgba(0,0,0,0.05); border-radius: 8px;
+            padding: 15px; margin-bottom: 20px; display: none;
+        }
+        .machine-info h4 { margin: 0 0 8px 0; color: #333; }
+        .machine-info p  { margin: 0; color: #666; font-size: 14px; }
+
+        /* ── Dashboard ── */
+        .dashboard-page { display: none; }
+
+        .dashboard-header {
+            background: rgba(0,0,0,0.8); backdrop-filter: blur(10px);
+            color: #fff; padding: 20px; text-align: center;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+        }
+
+        .fleet-title   { font-size: 28px; font-weight: 700; margin-bottom: 10px; letter-spacing: 1px; }
+        .fleet-subtitle { font-size: 16px; opacity: 0.9; margin-bottom: 15px; }
+
+        .user-info {
+            display: flex; justify-content: space-between; align-items: center;
+            background: rgba(255,255,255,0.1); padding: 10px 20px;
+            border-radius: 10px; margin-top: 15px;
+        }
+
+        .logout-btn {
+            background: rgba(255,255,255,0.2); color: white; border: none;
+            padding: 8px 16px; border-radius: 15px; cursor: pointer; font-size: 14px;
+        }
+        .logout-btn:hover { background: rgba(255,255,255,0.3); }
+
+        .phase-info {
+            background: rgba(255,255,255,0.1); padding: 10px 20px;
+            border-radius: 10px; margin-top: 10px;
+            font-size: 14px; text-align: center; color: rgba(255,255,255,0.9);
+        }
+
+        .wrap { max-width: 1400px; margin: 20px auto; padding: 0 20px; }
+
+        /* ── Fault Prediction ── */
+        .fault-prediction-box {
+            background: white; border-radius: 20px; padding: 30px;
+            margin-bottom: 25px; box-shadow: 0 8px 32px rgba(0,0,0,0.15);
+            border-left: 6px solid #007bff;
+        }
+        .fault-prediction-box.fault   { border-left-color: #dc3545; box-shadow: 0 8px 32px rgba(220,53,69,0.2); }
+        .fault-prediction-box.warning { border-left-color: #ffc107; box-shadow: 0 8px 32px rgba(255,193,7,0.2); }
+        .fault-prediction-box.normal  { border-left-color: #28a745; box-shadow: 0 8px 32px rgba(40,167,69,0.2); }
+
+        .prediction-header  { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .prediction-title   { font-size: 24px; font-weight: bold; color: #333; }
+        .prediction-confidence { font-size: 18px; font-weight: 600; padding: 8px 16px; border-radius: 20px; background: rgba(0,0,0,0.1); }
+        .prediction-status  { font-size: 20px; margin-bottom: 15px; font-weight: 600; }
+        .prediction-details { font-size: 16px; line-height: 1.5; margin-bottom: 20px; color: #555; }
+
+        .maintenance-recommendations { background: rgba(0,0,0,0.03); border-radius: 12px; padding: 20px; margin-top: 15px; }
+        .maintenance-title { font-size: 18px; font-weight: bold; color: #333; margin-bottom: 15px; display: flex; align-items: center; gap: 10px; }
+
+        .maintenance-list { list-style: none; padding: 0; }
+        .maintenance-list li { padding: 8px 0; border-bottom: 1px solid rgba(0,0,0,0.1); display: flex; align-items: center; gap: 10px; }
+        .maintenance-list li:last-child { border-bottom: none; }
+
+        .priority-high   { color: #dc3545; }
+        .priority-medium { color: #ffc107; }
+        .priority-low    { color: #28a745; }
+
+        /* ── Offline Banner ── */
+        .offline-banner {
+            background: rgba(255,255,255,0.95); border-radius: 20px;
+            padding: 40px; margin-bottom: 25px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+            border-left: 6px solid #dc3545;
+            text-align: center; display: none;
+        }
+        .offline-banner h3 { color: #dc3545; font-size: 22px; margin-bottom: 12px; }
+        .offline-banner p  { color: #666; font-size: 15px; line-height: 1.7; }
+        .offline-banner .rfid-hint {
+            display: inline-block; margin-top: 18px;
+            padding: 10px 24px; border: 2px dashed #667eea;
+            border-radius: 10px; color: #667eea;
+            font-weight: 600; font-size: 14px;
+            animation: hintPulse 2s ease-in-out infinite;
+        }
+        @keyframes hintPulse { 0%,100%{opacity:1} 50%{opacity:0.35} }
+
+        /* ── Machine Cards ── */
+        .machine-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(400px,1fr)); gap: 25px; margin-bottom: 30px; }
+
+        .machine-card {
+            background: rgba(255,255,255,0.95); backdrop-filter: blur(15px);
+            border-radius: 20px; padding: 25px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+
+        .machine-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .machine-name   { font-size: 22px; font-weight: bold; color: #333; }
+        .machine-location { font-size: 14px; color: #666; }
+
+        .status-badge   { padding: 8px 16px; border-radius: 15px; font-size: 12px; font-weight: bold; text-transform: uppercase; }
+        .status-normal  { background: #d4edda; color: #155724; }
+        .status-fault   { background: #f8d7da; color: #721c24; animation: pulse 2s infinite; }
+        .status-warning { background: #fff3cd; color: #856404; }
+
+        @keyframes pulse { 0%{opacity:1} 50%{opacity:0.7} 100%{opacity:1} }
+
+        .sensor-grid { display: grid; grid-template-columns: repeat(2,1fr); gap: 15px; margin-bottom: 20px; }
+        .sensor-item { text-align: center; padding: 15px; background: rgba(0,0,0,0.05); border-radius: 10px; }
+        .sensor-value { font-size: 24px; font-weight: bold; margin: 5px 0; color: #333; }
+        .sensor-label { font-size: 12px; color: #666; text-transform: uppercase; font-weight: 500; }
+
+        /* ── Charts & Map ── */
+        .dashboard-section {
+            background: rgba(255,255,255,0.95); backdrop-filter: blur(15px);
+            border-radius: 20px; padding: 30px; margin-bottom: 25px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+        }
+
+        .charts-container { display: grid; grid-template-columns: repeat(2,1fr); gap: 30px; margin-bottom: 25px; }
+
+        .chart-wrapper {
+            position: relative; height: 300px;
+            background: rgba(255,255,255,0.8); border-radius: 15px;
+            padding: 20px; box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+
+        .map-section { display: grid; grid-template-columns: 1fr; gap: 30px; margin-top: 25px; }
+
+        #map { height: 400px; border-radius: 15px; box-shadow: inset 0 2px 10px rgba(0,0,0,0.1); }
+
+        .last-update {
+            text-align: center; padding: 15px;
+            background: rgba(255,255,255,0.9); border-radius: 15px;
+            color: #666; font-size: 14px;
+        }
+
+        .connection-indicator { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-left: 8px; }
+        .connected    { background: #28a745; }
+        .disconnected { background: #dc3545; }
+
+        /* API badge */
+        .api-status {
+            position: fixed; top: 20px; right: 20px;
+            background: rgba(0,0,0,0.8); color: white;
+            padding: 10px 15px; border-radius: 10px;
+            font-size: 12px; z-index: 1000;
+        }
+        .api-status.success { background: rgba(40,167,69,0.9); }
+        .api-status.error   { background: rgba(220,53,69,0.9); }
+
+        .hidden  { display: none !important; }
+        .visible { display: block !important; }
+        .location-loading { color: #666; font-style: italic; }
+
+        @media (max-width: 1200px) { .machine-grid,.charts-container { grid-template-columns: 1fr; } }
+        @media (max-width: 768px)  { .sensor-grid,.charts-container  { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+    <!-- API Status badge -->
+    <div class="api-status" id="apiStatus">🔄 Connecting to API...</div>
+
+    <!-- ═══════ LOGIN PAGE ═══════ -->
+    <div id="loginPage" class="login-page">
+        <div class="login-container">
+            <div class="login-title">🏗️ Machinery Monitor</div>
+            <div class="login-subtitle">Phase 1 - API + DynamoDB</div>
+
+            <form id="loginForm">
+                <div class="form-group">
+                    <label class="form-label" for="machineSelect">Select Machine</label>
+                    <select class="form-select" id="machineSelect" required>
+                        <option value="">Choose a machine...</option>
+                        <option value="Excavator_01">Excavator 01</option>
+                        <option value="Bulldozer_02">Bulldozer 02</option>
+                        <option value="Crane_03">Crane 03</option>
+                    </select>
+                </div>
+
+                <div class="machine-info" id="machineInfo">
+                    <h4 id="machineTitle"></h4>
+                    <p id="machineDetails"></p>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="operatorId">Operator ID</label>
+                    <input type="text" class="form-input" id="operatorId" placeholder="Enter your operator ID" required>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="password">Password</label>
+                    <input type="password" class="form-input" id="password" placeholder="Enter your password" required>
+                </div>
+
+                <button type="submit" class="login-btn" id="loginBtn">🔐 Access Machine Dashboard</button>
+                <div class="error-message" id="errorMessage"></div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ═══════ DASHBOARD PAGE ═══════ -->
+    <div id="dashboardPage" class="dashboard-page">
+        <div class="dashboard-header">
+            <div class="fleet-title"    id="dashboardTitle">🏗️ Machine Monitor</div>
+            <div class="fleet-subtitle" id="dashboardSubtitle">Phase 1 - API + DynamoDB</div>
+            <div class="user-info">
+                <span id="userWelcome">Welcome, Operator</span>
+                <button class="logout-btn" id="logoutBtn">🚪 Logout</button>
+            </div>
+            <div class="phase-info" id="phaseInfo">
+                📊 Phase 1: Live data from DynamoDB via API Gateway | 🔄 Updates every 2 seconds
+            </div>
+        </div>
+
+        <div class="wrap">
+
+            <!--
+            ╔══════════════════════════════════════════════════════════════╗
+            ║  AI FAULT PREDICTION BOX                                     ║
+            ║  ─────────────────────────────────────────────────────────── ║
+            ║  Displays output of the Isolation Forest algorithm that ran  ║
+            ║  server-side in IotProcessor Lambda.                         ║
+            ║                                                              ║
+            ║  Fields consumed from DB record (written by IF in Lambda):  ║
+            ║    data.predicted_issue  → status label (Normal/Warning/Fault)║
+            ║    data.anomaly_score    → IF decision_function score        ║
+            ║    data.if_confidence   → % confidence derived from score   ║
+            ║    data.ai_algorithm    → "IsolationForest" label            ║
+            ║                                                              ║
+            ║  JS functions that use these fields:                         ║
+            ║    updateFaultPrediction()  — fills this entire box          ║
+            ║    buildIFTrendSummary()    — analyses last 5 IF labels      ║
+            ║    getMaintenanceRecommendations() — maps issue to actions   ║
+            ╚══════════════════════════════════════════════════════════════╝
+            -->
+            <div class="fault-prediction-box" id="faultPredictionBox">
+                <div class="prediction-header">
+                    <div class="prediction-title">🤖 AI Fault Prediction</div>
+                    <div class="prediction-confidence" id="predictionConfidence">--</div>
+                </div>
+                <div class="prediction-status"  id="predictionStatus">Loading data...</div>
+                <div class="prediction-details" id="predictionDetails">Connecting to API Gateway...</div>
+                <div class="maintenance-recommendations">
+                    <div class="maintenance-title">🔧 Maintenance Recommendations</div>
+                    <ul class="maintenance-list" id="maintenanceList">
+                        <li class="priority-low">🔄 Fetching recommendations from DynamoDB...</li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Offline Banner -->
+            <div class="offline-banner" id="offlineBanner">
+                <h3>⚡ ESP32 Offline — No Live Data</h3>
+                <p id="offlineBannerMsg">
+                    The ESP32 device is not sending telemetry.<br>
+                    Power on the device and tap the RFID card to start streaming.
+                </p>
+                <span class="rfid-hint">👆 Tap RFID Card to Activate</span>
+            </div>
+
+            <!--
+            ╔══════════════════════════════════════════════════════════════╗
+            ║  MACHINE CARD                                                 ║
+            ║  ─────────────────────────────────────────────────────────── ║
+            ║  createMachineCard() reads data.predicted_issue (set by      ║
+            ║  Isolation Forest in Lambda) to drive the status badge:      ║
+            ║    Normal  → ✅ NORMAL  (green badge)                         ║
+            ║    Warning → ⚠️ WARNING (yellow badge)                        ║
+            ║    Fault   → 🚨 FAULT   (red pulsing badge)                  ║
+            ╚══════════════════════════════════════════════════════════════╝
+            -->
+            <div class="machine-grid" id="machine-cards">
+                <div class="machine-card">
+                    <div style="text-align:center; padding:40px;">
+                        <h3>🔄 Connecting to API Gateway...</h3>
+                        <p>Fetching machine data from DynamoDB</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Charts Section -->
+            <div class="dashboard-section">
+                <h2 id="analyticsTitle">📈 Real-time Sensor Analytics (DynamoDB)</h2>
+                <div class="charts-container">
+                    <div class="chart-wrapper"><canvas id="temperatureChart"></canvas></div>
+                    <div class="chart-wrapper"><canvas id="vibrationChart"></canvas></div>
+                    <div class="chart-wrapper"><canvas id="humidityChart"></canvas></div>
+                    <div class="chart-wrapper"><canvas id="fuelChart"></canvas></div>
+                </div>
+                <div class="map-section">
+                    <div>
+                        <h3 id="locationTitle">🗺️ Machine Location (DynamoDB)</h3>
+                        <div id="map"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="last-update" id="last-update">
+                🔄 Connecting to API Gateway...
+                <span class="connection-indicator disconnected" id="connection-status"></span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ═══════════════════════════════════════════════════════════════
+        // CONFIG
+        // ═══════════════════════════════════════════════════════════════
+        const API_BASE        = 'https://ve4apnkneg.execute-api.us-east-1.amazonaws.com/prod';
+        const UPDATE_INTERVAL = 2000;   // poll every 2 seconds
+        const STALE_MS        = 15000;  // data older than 15s → ESP32 offline
+
+        const MACHINE_CREDENTIALS = {
+            'Excavator_01': {
+                title: 'Excavator 01',
+                users: { 'operator_exc01':'pass123', 'supervisor_exc01':'super456', 'admin_exc01':'admin789' }
+            },
+            'Bulldozer_02': {
+                title: 'Bulldozer 02',
+                users: { 'operator_bull02':'pass456', 'supervisor_bull02':'super789', 'admin_bull02':'admin123' }
+            },
+            'Crane_03': {
+                title: 'Crane 03',
+                users: { 'operator_crane03':'pass789', 'supervisor_crane03':'super123', 'admin_crane03':'admin456' }
+            }
+        };
+
+        // ═══════════════════════════════════════════════════════════════
+        // STATE
+        // ═══════════════════════════════════════════════════════════════
+        let machineData         = {};
+        let connectionStatus    = false;
+        let charts              = {};
+        let map                 = null;
+        let marker              = null;
+        let currentUser         = null;
+        let loggedInMachine     = null;
+        let updateTimer         = null;
+        let currentLocationName = 'Loading location...';
+        let last5Records        = [];
+        let lastGeocodeKey      = null;
+
+        // ═══════════════════════════════════════════════════════════════
+        // DOM REFS
+        // ═══════════════════════════════════════════════════════════════
+        const loginPage      = document.getElementById('loginPage');
+        const dashboardPage  = document.getElementById('dashboardPage');
+        const machineSelect  = document.getElementById('machineSelect');
+        const machineInfo    = document.getElementById('machineInfo');
+        const machineTitle   = document.getElementById('machineTitle');
+        const machineDetails = document.getElementById('machineDetails');
+        const operatorId     = document.getElementById('operatorId');
+        const password       = document.getElementById('password');
+        const loginForm      = document.getElementById('loginForm');
+        const loginBtn       = document.getElementById('loginBtn');
+        const errorMessage   = document.getElementById('errorMessage');
+        const logoutBtn      = document.getElementById('logoutBtn');
+        const userWelcome    = document.getElementById('userWelcome');
+        const apiStatus      = document.getElementById('apiStatus');
+        const offlineBanner  = document.getElementById('offlineBanner');
+
+        // ═══════════════════════════════════════════════════════════════
+        // REVERSE GEOCODE
+        // ═══════════════════════════════════════════════════════════════
+        async function getLocationName(lat, lng) {
+            // Nominatim blocks requests from S3 — return GPS coordinates directly
+            // This avoids the CORS error in the browser console
+            return `${lat.toFixed(4)}°N, ${lng.toFixed(4)}°E`;
+        }
+
+        // ═══════════════════════════════════════════════════════════════
+        // LOGIN
+        // ═══════════════════════════════════════════════════════════════
+        machineSelect.addEventListener('change', function () {
+            const id = this.value;
+            if (id && MACHINE_CREDENTIALS[id]) {
+                machineTitle.textContent = MACHINE_CREDENTIALS[id].title;
+                machineDetails.innerHTML =
+                    `<strong>Machine ID:</strong> ${id}<br>` +
+                    `<strong>Data Source:</strong> DynamoDB via API Gateway<br>` +
+                    `<strong>AI Algorithm:</strong> Isolation Forest (sklearn)<br>` +
+                    `<strong>Endpoint:</strong> ${API_BASE}/telemetry`;
+                machineInfo.style.display = 'block';
+                hideError();
+            } else {
+                machineInfo.style.display = 'none';
+            }
+        });
+
+        loginForm.addEventListener('submit', function (e) {
+            e.preventDefault();
+            const sel  = machineSelect.value;
+            const opId = operatorId.value.trim();
+            const pass = password.value.trim();
+
+            if (!sel)           { showError('Please select a machine'); return; }
+            if (!opId || !pass) { showError('Please enter both Operator ID and Password'); return; }
+
+            const mc = MACHINE_CREDENTIALS[sel];
+            if (mc && mc.users[opId] === pass) {
+                loginBtn.disabled    = true;
+                loginBtn.textContent = '✅ Connecting to API Gateway...';
+                currentUser          = opId;
+                loggedInMachine      = sel;
+                setTimeout(() => showDashboard(), 1500);
+            } else {
+                showError('Invalid Operator ID or Password for the selected machine');
+                setTimeout(() => { password.value = ''; operatorId.focus(); }, 1000);
+            }
+        });
+
+        logoutBtn.addEventListener('click', function () {
+            if (confirm('Are you sure you want to logout?')) {
+                cleanup();
+                loginPage.style.display     = 'flex';
+                dashboardPage.style.display = 'none';
+                loginForm.reset();
+                machineInfo.style.display   = 'none';
+                loginBtn.disabled    = false;
+                loginBtn.textContent = '🔐 Access Machine Dashboard';
+                hideError();
+            }
+        });
+
+        function cleanup() {
+            if (updateTimer) { clearInterval(updateTimer); updateTimer = null; }
+            currentUser = loggedInMachine = null;
+            machineData = {}; connectionStatus = false;
+            currentLocationName = 'Loading location...';
+            last5Records = []; lastGeocodeKey = null;
+        }
+
+        function showError(msg) {
+            errorMessage.textContent   = msg;
+            errorMessage.style.display = 'block';
+            setTimeout(hideError, 5000);
+        }
+        function hideError()                  { errorMessage.style.display = 'none'; }
+        function updateApiStatus(cls, msg)    { apiStatus.textContent = msg; apiStatus.className = `api-status ${cls}`; }
+
+        // ═══════════════════════════════════════════════════════════════
+        // SHOW DASHBOARD
+        // ═══════════════════════════════════════════════════════════════
+        function showDashboard() {
+            loginPage.style.display     = 'none';
+            dashboardPage.style.display = 'block';
+
+            const mc = MACHINE_CREDENTIALS[loggedInMachine];
+            document.getElementById('dashboardTitle').textContent    = `🏗️ ${mc.title} Monitor`;
+            document.getElementById('dashboardSubtitle').textContent = `Phase 1 - API + DynamoDB | Isolation Forest AI`;
+            document.getElementById('analyticsTitle').textContent    = `📈 ${mc.title} Analytics (DynamoDB)`;
+            document.getElementById('locationTitle').textContent     = `🗺️ ${mc.title} Location (GPS Coordinates)`;
+
+            const role = currentUser.split('_')[0].toUpperCase();
+            userWelcome.textContent = `${role}: ${currentUser} | ${mc.title}`;
+
+            document.getElementById('phaseInfo').textContent =
+                `📊 Phase 1: ${mc.title} live GPS from DynamoDB | 🤖 Isolation Forest AI | 🔄 Updates every 2s`;
+
+            initMap();
+            initCharts();
+            startPolling();
+        }
+
+        // ═══════════════════════════════════════════════════════════════
+        // POLLING  — every 2 s, always shows latest record only
+        // ═══════════════════════════════════════════════════════════════
+        function startPolling() {
+            fetchAndRender();
+            updateTimer = setInterval(fetchAndRender, UPDATE_INTERVAL);
+        }
+
+        async function fetchAndRender() {
+            try {
+                const response = await fetch(
+                    `${API_BASE}/telemetry?machine_id=${loggedInMachine}`,
+                    { headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' } }
+                );
+
+                if (!response.ok) throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+
+                const raw = await response.json();
+
+                // Normalise response shape (support new {latest,last5} and old array)
+                let latest = null;
+                let last5  = [];
+
+                if (raw && raw.latest !== undefined) {
+                    latest = raw.latest;
+                    last5  = raw.last5 || (latest ? [latest] : []);
+                } else {
+                    let arr = [];
+                    if (Array.isArray(raw)) {
+                        arr = raw;
+                    } else if (raw.body !== undefined) {
+                        const b = typeof raw.body === 'string' ? JSON.parse(raw.body) : raw.body;
+                        if (Array.isArray(b)) arr = b;
+                    }
+                    if (arr.length > 0) {
+                        arr.sort((a, b) => (a.timestamp > b.timestamp ? 1 : -1));
+                        latest = arr[arr.length - 1];
+                        last5  = arr.slice(-5);
+                    }
+                }
+
+                connectionStatus = true;
+
+                if (!latest) {
+                    showOfflineState('waiting');
+                    updateConnectionStatus();
+                    return;
+                }
+
+                // Staleness check
+                const ts = latest.timestamp.endsWith('Z') ? latest.timestamp : latest.timestamp + 'Z';
+                const ageMs = Date.now() - new Date(ts).getTime();
+                if (ageMs > STALE_MS) {
+                    showOfflineState('stale', latest.timestamp, ageMs);
+                    updateConnectionStatus();
+                    return;
+                }
+
+                // Fresh data
+                hideOfflineState();
+                updateApiStatus('success', '✅ Live — Isolation Forest AI — Updates every 2s');
+
+                machineData[loggedInMachine] = latest;
+                last5Records                 = last5;
+
+                // Reverse-geocode only when GPS changes
+                const geoKey = `${parseFloat(latest.lat).toFixed(3)},${parseFloat(latest.lng).toFixed(3)}`;
+                if (geoKey !== lastGeocodeKey) {
+                    lastGeocodeKey      = geoKey;
+                    currentLocationName = await getLocationName(parseFloat(latest.lat), parseFloat(latest.lng));
+                }
+
+                updateDisplay();
+                updateCharts();
+                updateMap();
+                updateFaultPrediction(last5Records);   // ← AI results displayed here
+                updateConnectionStatus();
+
+            } catch (error) {
+                console.error('Fetch error:', error);
+                connectionStatus = false;
+                updateApiStatus('error', '❌ API Connection Failed');
+                showConnectionError(error.message);
+            }
+        }
+
+        // ═══════════════════════════════════════════════════════════════
+        // OFFLINE BANNER
+        // ═══════════════════════════════════════════════════════════════
+        function showOfflineState(reason, lastTimestamp, ageMs) {
+            offlineBanner.style.display = 'block';
+            const msgEl = document.getElementById('offlineBannerMsg');
+
+            if (reason === 'waiting') {
+                updateApiStatus('success', '✅ DynamoDB Connected — Waiting for ESP32...');
+                offlineBanner.querySelector('h3').textContent = '⚡ ESP32 Offline — No Data Yet';
+                msgEl.innerHTML =
+                    'DynamoDB is connected and working.<br>' +
+                    'Power on the ESP32 device and <strong>tap the RFID card</strong> to start streaming.';
+                document.getElementById('machine-cards').innerHTML = `
+                    <div class="machine-card">
+                        <div style="text-align:center; padding:40px;">
+                            <h3>✅ API Connected Successfully</h3>
+                            <p style="margin-top:15px; color:#28a745; font-size:18px;">
+                                <strong>DynamoDB is connected and working</strong>
+                            </p>
+                            <p style="margin-top:15px; color:#666;">
+                                No data yet — ESP32 is offline<br>
+                                Power on ESP32 and tap RFID card
+                            </p>
+                        </div>
+                    </div>`;
+            } else if (reason === 'stale') {
+                const secs = Math.round(ageMs / 1000);
+                updateApiStatus('error', `⚠️ Stale — last data ${secs}s ago`);
+                offlineBanner.querySelector('h3').textContent = '⚡ ESP32 Offline — Signal Lost';
+                msgEl.innerHTML =
+                    `Last telemetry received <strong>${secs} seconds ago</strong> ` +
+                    `(${new Date(lastTimestamp).toLocaleTimeString()}).<br>` +
+                    'Data stream stopped. Power on ESP32 and tap RFID card to resume.';
+            }
+        }
+
+        function hideOfflineState() { offlineBanner.style.display = 'none'; }
+
+        // ═══════════════════════════════════════════════════════════════
+        // MACHINE CARD
+        // ─────────────────────────────────────────────────────────────
+        // createMachineCard() reads data.predicted_issue which was set
+        // by the Isolation Forest algorithm in IotProcessor Lambda.
+        // The status badge colour (Normal/Warning/Fault) is 100% driven
+        // by the IF output stored in DynamoDB — no re-computation here.
+        // ═══════════════════════════════════════════════════════════════
+        function updateDisplay() {
+            const container = document.getElementById('machine-cards');
+            const data      = machineData[loggedInMachine];
+            if (data) {
+                container.innerHTML = '';
+                container.appendChild(createMachineCard(loggedInMachine, data));
+            }
+        }
+
+        function createMachineCard(machineId, data) {
+            // data.predicted_issue  ← Isolation Forest output (stored in DynamoDB)
+            // data.anomaly_score    ← IF decision_function score
+            // data.if_confidence    ← derived confidence %
+            // data.ai_algorithm     ← algorithm name string
+
+            const issue      = data.predicted_issue || 'Normal';
+            const aiScore    = data.anomaly_score    != null ? parseFloat(data.anomaly_score).toFixed(4) : 'N/A';
+            const aiConf     = data.if_confidence    != null ? data.if_confidence + '%'                  : 'N/A';
+            const aiAlgo     = data.ai_algorithm     || 'IsolationForest';
+
+            const card     = document.createElement('div');
+            card.className = 'machine-card';
+            card.innerHTML = `
+                <div class="machine-header">
+                    <div>
+                        <div class="machine-name">${machineId.replace('_', ' ')}</div>
+                        <div class="machine-location">📍 ${currentLocationName} | 🕒 ${new Date().toLocaleTimeString()}</div>
+                    </div>
+                    <div class="status-badge status-${issue.toLowerCase()}">
+                        ${issue === 'Fault'   ? '🚨 FAULT'   :
+                          issue === 'Warning' ? '⚠️ WARNING' : '✅ NORMAL'}
+                    </div>
+                </div>
+                <div class="sensor-grid">
+                    <div class="sensor-item">
+                        <div class="sensor-value">${parseFloat(data.engine_temp).toFixed(1)}°C</div>
+                        <div class="sensor-label">Engine Temp</div>
+                    </div>
+                    <div class="sensor-item">
+                        <div class="sensor-value">${parseFloat(data.vibration).toFixed(2)}</div>
+                        <div class="sensor-label">Vibration (m/s²)</div>
+                    </div>
+                    <div class="sensor-item">
+                        <div class="sensor-value">${parseFloat(data.humidity).toFixed(1)}%</div>
+                        <div class="sensor-label">Humidity</div>
+                    </div>
+                    <div class="sensor-item">
+                        <div class="sensor-value">${parseFloat(data.fuel).toFixed(1)}%</div>
+                        <div class="sensor-label">Fuel Level</div>
+                    </div>
+                </div>
+                <div style="margin-top:15px; padding:10px; background:rgba(0,0,0,0.05); border-radius:8px; font-size:12px; color:#666;">
+                    <strong>Data Source:</strong> DynamoDB via API Gateway<br>
+                    <strong>GPS Location:</strong> ${parseFloat(data.lat).toFixed(6)}°N, ${parseFloat(data.lng).toFixed(6)}°E<br>
+                    <strong>AI Algorithm:</strong> ${aiAlgo} | <strong>Anomaly Score:</strong> ${aiScore} | <strong>Confidence:</strong> ${aiConf}<br>
+                    <strong>Timestamp:</strong> ${new Date(data.timestamp).toLocaleString()}
+                </div>
+            `;
+            return card;
+        }
+
+        // ═══════════════════════════════════════════════════════════════
+        // CHARTS — append one data point per poll tick
+        // ═══════════════════════════════════════════════════════════════
+        function updateCharts() {
+            const data = machineData[loggedInMachine];
+            const ts   = new Date().toLocaleTimeString();
+
+            Object.keys(charts).forEach(type => {
+                const chart = charts[type];
+                if (chart.data.labels.length >= 10) {
+                    chart.data.labels.shift();
+                    chart.data.datasets[0].data.shift();
+                }
+                chart.data.labels.push(ts);
+                switch (type) {
+                    case 'temperature': chart.data.datasets[0].data.push(parseFloat(data.engine_temp)); break;
+                    case 'vibration':   chart.data.datasets[0].data.push(parseFloat(data.vibration));   break;
+                    case 'humidity':    chart.data.datasets[0].data.push(parseFloat(data.humidity));    break;
+                    case 'fuel':        chart.data.datasets[0].data.push(parseFloat(data.fuel));        break;
+                }
+                chart.update('none');
+            });
+        }
+
+        // ═══════════════════════════════════════════════════════════════
+        // FAULT PREDICTION BOX
+        // ─────────────────────────────────────────────────────────────
+        // updateFaultPrediction() is the PRIMARY consumer of the
+        // Isolation Forest AI output in the dashboard.
+        //
+        // It reads DIRECTLY from the fields the Lambda stored:
+        //   latest.predicted_issue  — IF classification label
+        //   latest.anomaly_score    — IF decision_function score
+        //   latest.if_confidence    — confidence % from score magnitude
+        //   latest.ai_algorithm     — "IsolationForest" or fallback name
+        //
+        // It also calls buildIFTrendSummary(last5Records) which counts
+        // how many of the last 5 IF predictions were Fault/Warning/Normal
+        // to summarise the recent machine health trend.
+        // ═══════════════════════════════════════════════════════════════
+        function updateFaultPrediction(records) {
+            const data = machineData[loggedInMachine];
+            if (!data) return;
+
+            const faultBox  = document.getElementById('faultPredictionBox');
+            const statusEl  = document.getElementById('predictionStatus');
+            const detailsEl = document.getElementById('predictionDetails');
+            const confEl    = document.getElementById('predictionConfidence');
+            const maintList = document.getElementById('maintenanceList');
+
+            // ── Read the Isolation Forest result stored in the latest record ──
+            const issue     = data.predicted_issue || 'Normal';
+            const score     = data.anomaly_score   != null ? parseFloat(data.anomaly_score) : null;
+            const conf      = data.if_confidence   != null ? data.if_confidence             : 80;
+            const algoName  = data.ai_algorithm    || 'IsolationForest';
+
+            // Style the prediction box border
+            faultBox.className = `fault-prediction-box ${issue.toLowerCase()}`;
+
+            // Status line — shows IF classification
+            const icons = { Normal:'✅', Warning:'⚠️', Fault:'🚨' };
+            statusEl.innerHTML = `${icons[issue]} System Status: ${issue}`;
+
+            // Details line — shows IF score and the 5-record trend
+            const trendSummary = buildIFTrendSummary(records);
+            const scoreStr     = score !== null
+                ? `IF score: ${score.toFixed(4)} (${score > 0 ? 'inlier' : 'outlier'})`
+                : 'IF score: N/A';
+            detailsEl.textContent = `🤖 ${algoName} | ${scoreStr} | ${trendSummary}`;
+
+            // Confidence badge
+            confEl.textContent = `${conf}%`;
+
+            // Maintenance recommendations based on IF classification
+            const recs = getMaintenanceRecommendations(data, issue);
+            maintList.innerHTML = recs.map(r =>
+                `<li class="priority-${r.priority}">${r.icon} ${r.action}</li>`
+            ).join('');
+        }
+
+        // ─────────────────────────────────────────────────────────────
+        // buildIFTrendSummary
+        // ─────────────────────────────────────────────────────────────
+        // Reads the Isolation Forest predicted_issue label from each of
+        // the last 5 records (all labelled by the Lambda) and builds a
+        // human-readable trend summary string for the prediction box.
+        // No re-computation — only reads what IF already decided.
+        // ─────────────────────────────────────────────────────────────
+        function buildIFTrendSummary(records) {
+            if (!records || records.length === 0) return 'No history';
+
+            let faults = 0, warnings = 0, normals = 0;
+            records.forEach(r => {
+                const label = (r.predicted_issue || 'Normal').toLowerCase();
+                if      (label === 'fault')   faults++;
+                else if (label === 'warning') warnings++;
+                else                          normals++;
+            });
+
+            const n = records.length;
+            if (faults > 0) {
+                return `Trend (${n} records): ${faults} Fault, ${warnings} Warning, ${normals} Normal — ⚠ Repeated faults detected`;
+            } else if (warnings > 0) {
+                return `Trend (${n} records): ${warnings} Warning, ${normals} Normal — Monitor closely`;
+            } else {
+                return `Trend (${n} records): All ${normals} Normal — Machine operating normally`;
+            }
+        }
+
+        // ─────────────────────────────────────────────────────────────
+        // getMaintenanceRecommendations
+        // ─────────────────────────────────────────────────────────────
+        // Takes the issue label from Isolation Forest and the raw sensor
+        // values to produce specific maintenance actions.
+        // The `issue` parameter is the IF classification — not a rule.
+        // ─────────────────────────────────────────────────────────────
+        function getMaintenanceRecommendations(data, issue) {
+            const recs     = [];
+            const temp     = parseFloat(data.engine_temp || 0);
+            const vib      = parseFloat(data.vibration   || 0);
+            const fuel     = parseFloat(data.fuel        || 0);
+            const humidity = parseFloat(data.humidity    || 0);
+
+            if (issue === 'Fault') {
+                if (temp >= 45)      recs.push({ priority:'high',   icon:'🔥', action:'URGENT: Critical temperature — Stop machine immediately' });
+                if (vib >= 20)       recs.push({ priority:'high',   icon:'⚠️', action:'URGENT: Excessive vibration — Check engine mounts' });
+                if (fuel <= 25)      recs.push({ priority:'high',   icon:'⛽', action:'URGENT: Critical fuel level — Refuel immediately' });
+                if (humidity >= 85)  recs.push({ priority:'high',   icon:'💧', action:'URGENT: High humidity — Risk of corrosion and electrical damage' });
+                if (recs.length === 0)
+                    recs.push({ priority:'high', icon:'🚨', action:'URGENT: Isolation Forest detected anomalous pattern — Inspect machine' });
+            } else if (issue === 'Warning') {
+                if (temp >= 38)      recs.push({ priority:'medium', icon:'🌡️', action:'Warning: High temperature — Monitor cooling system' });
+                if (vib >= 15)       recs.push({ priority:'medium', icon:'📳', action:'Warning: Elevated vibration — Inspect mounting bolts' });
+                if (fuel <= 35)      recs.push({ priority:'medium', icon:'⛽', action:'Warning: Low fuel — Plan refueling soon' });
+                if (humidity >= 75)  recs.push({ priority:'medium', icon:'💧', action:'Warning: High humidity — Monitor moisture levels' });
+                if (recs.length === 0)
+                    recs.push({ priority:'medium', icon:'⚠️', action:'Isolation Forest flagged slight anomaly — Monitor sensors' });
+            } else {
+                recs.push({ priority:'low', icon:'✅', action:'All systems normal — Continue operation' });
+            }
+
+            recs.push({ priority:'low', icon:'📍', action:`Location: ${currentLocationName}` });
+            recs.push({ priority:'low', icon:'🕒', action:`Last updated: ${new Date().toLocaleTimeString()} | Stored records: ≤5 (rolling)` });
+
+            return recs;
+        }
+
+        // ═══════════════════════════════════════════════════════════════
+        // CONNECTION ERROR
+        // ═══════════════════════════════════════════════════════════════
+        function showConnectionError(errMsg) {
+            document.getElementById('machine-cards').innerHTML = `
+                <div class="machine-card">
+                    <div style="text-align:center; padding:40px;">
+                        <h3>❌ API Connection Failed</h3>
+                        <p><strong>Error:</strong> ${errMsg}</p>
+                        <p style="margin-top:20px;"><strong>API Endpoint:</strong> ${API_BASE}/telemetry</p>
+                        <p style="margin-top:15px; font-size:14px; color:#666;">
+                            <strong>Troubleshooting:</strong><br>
+                            1. Check if DynamoDB table 'MachineryData' exists<br>
+                            2. Verify API Gateway is deployed correctly<br>
+                            3. Check Lambda function logs in CloudWatch
+                        </p>
+                    </div>
+                </div>`;
+        }
+
+        // ═══════════════════════════════════════════════════════════════
+        // MAP
+        // ═══════════════════════════════════════════════════════════════
+        function initMap() {
+            if (map) return;
+            map = L.map('map').setView([20.0, 77.0], 5);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap contributors'
+            }).addTo(map);
+        }
+
+        function updateMap() {
+            if (!map) return;
+            const data = machineData[loggedInMachine];
+            if (!data) return;
+
+            const lat    = parseFloat(data.lat);
+            const lng    = parseFloat(data.lng);
+            // data.predicted_issue is the Isolation Forest label
+            const issue  = data.predicted_issue || 'Normal';
+            const mc     = MACHINE_CREDENTIALS[loggedInMachine];
+
+            const icon = L.divIcon({
+                html     : issue === 'Fault' ? '🚨' : (issue === 'Warning' ? '⚠️' : '✅'),
+                iconSize : [30, 30],
+                className: 'custom-div-icon'
+            });
+
+            const popup = `
+                <b>${mc.title}</b><br>
+                <strong>Location:</strong> ${currentLocationName}<br>
+                <strong>GPS:</strong> ${lat.toFixed(6)}°N, ${lng.toFixed(6)}°E<br>
+                <strong>IF Status:</strong> ${issue}<br>
+                <strong>IF Score:</strong> ${data.anomaly_score != null ? parseFloat(data.anomaly_score).toFixed(4) : 'N/A'}<br>
+                Temp: ${parseFloat(data.engine_temp).toFixed(1)}°C |
+                Vib: ${parseFloat(data.vibration).toFixed(2)} m/s²<br>
+                Humidity: ${parseFloat(data.humidity).toFixed(1)} % |
+                Fuel: ${parseFloat(data.fuel).toFixed(1)}%<br>
+                <small>${new Date(data.timestamp).toLocaleString()}</small>
+            `;
+
+            if (marker) {
+                marker.setLatLng([lat, lng]);
+                marker.setIcon(icon);
+                marker.getPopup().setContent(popup);
+                map.setView([lat, lng], 12);
+            } else {
+                marker = L.marker([lat, lng], { icon })
+                    .addTo(map)
+                    .bindPopup(popup)
+                    .openPopup();
+                map.setView([lat, lng], 12);
+            }
+        }
+
+        // ═══════════════════════════════════════════════════════════════
+        // CONNECTION STATUS BAR
+        // ═══════════════════════════════════════════════════════════════
+        function updateConnectionStatus() {
+            const indicator = document.getElementById('connection-status');
+            const statusEl  = document.getElementById('last-update');
+            const mc        = MACHINE_CREDENTIALS[loggedInMachine];
+
+            // Guard: elements only exist after dashboard is shown
+            if (!indicator || !statusEl || !mc) return;
+
+            indicator.className = `connection-indicator ${connectionStatus ? 'connected' : 'disconnected'}`;
+            statusEl.innerHTML  = connectionStatus
+                ? `🗄️ ${mc.title} API connected | 🤖 Isolation Forest AI active | Location: ${currentLocationName} | ${new Date().toLocaleString()} <span class="connection-indicator connected"></span>`
+                : `❌ ${mc.title} API connection failed <span class="connection-indicator disconnected"></span>`;
+        }
+
+        // ═══════════════════════════════════════════════════════════════
+        // CHARTS INIT
+        // ═══════════════════════════════════════════════════════════════
+        function initCharts() {
+            const tempCtx = document.getElementById('temperatureChart').getContext('2d');
+            charts.temperature = new Chart(tempCtx, {
+                type: 'line',
+                data: { labels: [], datasets: [{ label:'Engine Temperature (°C)', borderColor:'#FF6384', backgroundColor:'rgba(255,99,132,0.1)', data:[], tension:0.4 }] },
+                options: { responsive:true, maintainAspectRatio:false, scales:{ y:{ beginAtZero:false, min:0, max:130 } }, plugins:{ title:{ display:true, text:'Engine Temperature (DynamoDB)' } } }
+            });
+
+            const vibCtx = document.getElementById('vibrationChart').getContext('2d');
+            charts.vibration = new Chart(vibCtx, {
+                type: 'line',
+                data: { labels: [], datasets: [{ label:'Vibration (m/s²)', borderColor:'#36A2EB', backgroundColor:'rgba(54,162,235,0.1)', data:[], tension:0.4 }] },
+                options: { responsive:true, maintainAspectRatio:false, scales:{ y:{ beginAtZero:true, max:50 } }, plugins:{ title:{ display:true, text:'Vibration Level (DynamoDB)' } } }
+            });
+
+            const pressCtx = document.getElementById('humidityChart').getContext('2d');
+            charts.humidity = new Chart(pressCtx, {
+                type: 'line',
+                data: { labels: [], datasets: [{ label:'Humidity (%)', borderColor:'#FFCE56', backgroundColor:'rgba(255,206,86,0.1)', data:[], tension:0.4 }] },
+                options: { responsive:true, maintainAspectRatio:false, scales:{ y:{ beginAtZero:true, min:0, max:100 } }, plugins:{ title:{ display:true, text:'Humidity Level (DynamoDB)' } } }
+            });
+
+            const fuelCtx = document.getElementById('fuelChart').getContext('2d');
+            charts.fuel = new Chart(fuelCtx, {
+                type: 'line',
+                data: { labels: [], datasets: [{ label:'Fuel Level (%)', borderColor:'#4BC0C0', backgroundColor:'rgba(75,192,192,0.1)', data:[], tension:0.4 }] },
+                options: { responsive:true, maintainAspectRatio:false, scales:{ y:{ beginAtZero:true, max:100 } }, plugins:{ title:{ display:true, text:'Fuel Level (DynamoDB)' } } }
+            });
+        }
+
+        window.addEventListener('beforeunload', cleanup);
+    </script>
+</body>
+</html>
