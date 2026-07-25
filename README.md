@@ -46,13 +46,15 @@ Unplanned equipment downtime is a major cost driver in construction operations. 
 - **Frontend:** HTML dashboard
 
 ## Project Structure                                                                                                         
-├── Iotprocessor.py # Ingest Lambda — receives sensor telemetry, runs
-│ # threshold-based fault prediction, writes to DynamoDB
-├── apilambdaHandler.py # Query Lambda — fetches the latest reading per
-│ # machine from DynamoDB for the dashboard
-├── website_program.html # Dashboard web interface
-├── Project_Presentation.ppt # Project presentation slides
-└── *.png # Architecture diagrams & screenshots
+\`\`\`
+├── Iotprocessor.py           # Ingest Lambda — receives sensor telemetry, runs
+│                              # threshold-based fault prediction, writes to DynamoDB
+├── apilambdaHandler.py       # Query Lambda — fetches the latest reading per
+│                              # machine from DynamoDB for the dashboard
+├── website_program.html      # Dashboard web interface
+├── Project_Presentation.ppt  # Project presentation slides
+└── *.png                     # Architecture diagrams & screenshots
+\`\`\`
 ## How It Works
 
 1. **Ingestion (`Iotprocessor.py`):** Receives telemetry (engine temp, vibration, humidity, fuel, GPS) from the ESP32 device via an API event, computes a fault prediction against per-machine thresholds, and stores the full record — including the prediction, confidence score, and reason — in DynamoDB.
